@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>سيد الأجواء الخافتة - نسخة الجوال</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        body { touch-action: none; overflow: hidden; position: fixed; width: 100%; }
+        .game-canvas { width: 100%; height: 60vh; position: relative; overflow: hidden; }
+        .joystick-container { width: 120px; height: 120px; background: rgba(255,255,255,0.1); border-radius: 50%; position: relative; touch-action: none; }
+        .joystick-stick { width: 50px; height: 50px; background: white; border-radius: 50%; position: absolute; top: 35px; left: 35px; }
+        .action-btn { width: 80px; height: 80px; background: #eab308; border-radius: 50%; display: flex; items-center; justify-center; font-bold; color: black; box-shadow: 0 4px 15px rgba(234, 179, 8, 0.4); }
+    </style>
+</head>
+<body class="bg-slate-950 text-white flex flex-col items-center p-2">
+
+    <div id="darknessOverlay" class="fixed inset-0 pointer-events-none transition-opacity duration-700 z-10 bg-black opacity-0"></div>
+
+    <header class="mt-4 mb-2 text-center z-20">
+        <h1 class="text-xl font-bold text-yellow-500">سيد الأجواء الخافتة 👨‍🦲💡</h1>
+    </header>
+
+    <div id="gameContainer" class="game-canvas bg-slate-900 rounded-xl border-2 border-slate-700 shadow-2xl z-20">
+        <div id="lightsLayer"></div>
+        <div id="player" class="absolute z-30 flex flex-col items-center" style="left: 50%; top: 50%;">
+            <div class="w-8 h-8 bg-orange-200 rounded-full border-2 border-orange-300"></div>
+            <div class="w-6 h-6 bg-blue-600 rounded-t-lg -mt-1"></div>
+        </div>
+        <div id="npc" class="absolute z-30 flex flex-col items-center" style="left: 20px; top: 20px;">
+            <div class="w-8 h-8 bg-pink-200 rounded-full border-2 border-pink-300 relative overflow-hidden">
+                <div class="absolute top-0 w-full h-3 bg-black"></div>
+            </div>
+            <div class="w-6 h-6 bg-purple-400 rounded-t-lg -mt-1"></div>
+        </div>
+    </div>
+
+    <div class="flex items-center justify-between w-full max-w-md px-8 mt-6 z-30">
+        <div id="joystickZone" class="joystick-container">
+            <div id="stick" class="joystick-stick"></div>
+        </div>
+        <button id="actionBtn" class="action-btn active:scale-90 transition-transform">
+            <i class="fas fa-lightbulb"></i>
+        </button>
+    </div>
+
+    <div id="winScreen" class="hidden fixed inset-0 bg-black/95 flex items-center justify-center z-50 p-6">
+        <div class="bg-slate-900 p-8 rounded-3xl border-4 border-pink-500 text-center">
+            <h2 class="text-xl font-bold mb-4 text-pink-500">تم تحقيق الروقان! ❤️</h2>
+            <p class="text-sm italic">"كل سنه احبك اكثر وكل سنه ونت حبيبي وتؤام روحي..."</p>
+            <button onclick="location.reload()" class="mt-4 bg-pink-500 px-6 py-2 rounded-full font-bold">إعادة</button>
+        </div>
+    </div>
+
+    <script>
+        let player = { x: 150, y: 150 };
+        let npc = { x: 20, y: 20, speed: 1.2 };
+        let lights = [{x: 50, y: 50, on:true}, {x: 250, y: 50, on:true}, {x: 150, y: 250, on:true}];
+        let gameRunning = true;
+        let moveX = 0, moveY = 0;
+
+        // منطق الجويستيك
+        const stick = document.getElementById('stick');
+        const zone = document.getElementById('joystickZone');
+        zone.addEventListener('touchmove', (e) => {
+            const touch = e.touches[0];
+            const rect = zone.getBoundingClientRect();
+            const centerX = rect.left + rect.width / 2;
+            const centerY = rect.top + rect.height / 2;
+            let dx = touch.clientX - centerX;
+            let dy = touch.clientY - centerY;
+            const dist = Math.min(Math.hypot(dx, dy), 40);
+            const angle = Math.atan2(dy, dx);
+            moveX = Math.cos(angle) * (dist / 40);
+            moveY = Math.sin(angle) * (dist / 40);
+            stick.style.transform = `translate(${Math.cos(angle)*dist}px, ${Math.sin(angle)*dist}px)`;
+        });
+        zone.addEventListener('touchend', () => {
+            moveX = 0; moveY = 0;
+            stick.style.transform = 'translate(0,0)';
+        });
+
+        // زر الإطفاء باللمس
+        document.getElementById('actionBtn').addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            lights.forEach(l => {
+                if(Math.hypot(l.x - player.x, l.y - player.y) < 50) l.on = false;
+            });
+            render();
+        });
+
+        function render() {
+            const layer = document.getElementById('lightsLayer');
+            layer.innerHTML = '';
+            let offCount = 0;
+            lights.forEach(l => {
+                if(!l.on) offCount++;
+                const div = document.createElement('div');
+                div.className = `absolute rounded-full ${l.on ? 'bg-yellow-200 shadow-[0_0_15px_rgba(253,224,71,0.8)] w-8 h-8' : 'bg-slate-800 w-3 h-3'}`;
+                div.style.left = l.x + 'px'; div.style.top = l.y + 'px';
+                layer.appendChild(div);
+            });
+            document.getElementById('darknessOverlay').style.opacity = (offCount/lights.length)*0.7;
+            if(offCount === lights.length) { gameRunning = false; document.getElementById('winScreen').classList.remove('hidden'); }
+        }
+
+        function loop() {
+            if(!gameRunning) return;
+            player.x = Math.max(10, Math.min(290, player.x + moveX * 4));
+            player.y = Math.max(10, Math.min(390, player.y + moveY * 4));
+            document.getElementById('player').style.left = player.x + 'px';
+            document.getElementById('player').style.top = player.y + 'px';
+
+            let target = lights.find(l => !l.on);
+            if(target) {
+                const dx = target.x - npc.x, dy = target.y - npc.y;
+                const dist = Math.hypot(dx, dy);
+                if(dist > 5) { npc.x += (dx/dist)*npc.speed; npc.y += (dy/dist)*npc.speed; }
+                else { target.on = true; render(); }
+            }
+            document.getElementById('npc').style.left = npc.x + 'px';
+            document.getElementById('npc').style.top = npc.y + 'px';
+
+            if(Math.hypot(player.x - npc.x, player.y - npc.y) < 25) location.reload();
+            requestAnimationFrame(loop);
+        }
+        render();
+        loop();
+    </script>
+</body>
+</html>
